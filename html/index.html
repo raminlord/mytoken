@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>RaminToken DApp</title>
+  <script src="https://cdn.ethers.io/lib/ethers-5.7.umd.min.js" type="application/javascript"></script>
+</head>
+<body>
+
+  <h1>MyToken DApp</h1>
+
+  <button id="connectButton">Connect Wallet</button>
+  <p id="accountDisplay">Wallet not connected</p>
+  <p id="balanceDisplay">Balance: -</p>
+
+  <hr>
+
+  <h3>Transfer Tokens</h3>
+  <input type="text" id="toAddress" placeholder="To Address">
+  <input type="number" id="amount" placeholder="Amount">
+  <button id="transferButton">Send</button>
+
+  <hr>
+
+  <div id="result"></div>
+
+  <script>
+    // ABI قراردادت (همون چیزی که توی Remix می‌بینی)
+    const contractABI = [
+      {
+        "inputs": [
+          { "internalType": "address", "name": "to", "type": "address" },
+          { "internalType": "uint256", "name": "value", "type": "uint256" }
+        ],
+        "name": "transfer",
+        "outputs": [],
+        "stateMutability": "nonpayable",
+        "type": "function"
+      },
+      {
+        "inputs": [{ "internalType": "address", "name": "owner", "type": "address" }],
+        "name": "balanceOf",
+        "outputs": [{ "internalType": "uint256", "name": "", "type": "uint256" }],
+        "stateMutability": "view",
+        "type": "function"
+      },
+      {
+        "inputs": [],
+        "name": "name",
+        "outputs": [{ "internalType": "string", "name": "", "type": "string" }],
+        "stateMutability": "view",
+        "type": "function"
+      },
+      {
+        "inputs": [],
+        "name": "symbol",
+        "outputs": [{ "internalType": "string", "name": "", "type": "string" }],
+        "stateMutability": "view",
+        "type": "function"
+      }
+    ];
+
+    // آدرس قراردادت (همون چیزی که توی Etherscan دیدی)
+    const contractAddress = "0x188276942fd1Ac23F77621775900674997f21F32"; // ← اینجا آدرس قراردادت
+
+    let signer = null;
+    let contract = null;
+
+    // اتصال به متامسک
+    document.getElementById("connectButton").onclick = async () => {
+      if (typeof window.ethereum !== "undefined") {
+        const provider = new ethers.providers.Web3Provider(window.ethereum);
+        await provider.send("eth_requestAccounts", []);
+        signer = provider.getSigner();
+        const address = await signer.getAddress();
+        document.getElementById("accountDisplay").innerText = `Connected: ${address}`;
+        
+        // ساخت قرارداد
+        contract = new ethers.Contract(contractAddress, contractABI, signer);
+
+        // نمایش موجودی
+        await updateBalance();
+      } else {
+        alert("Please install MetaMask!");
+      }
+    };
+
+    // نمایش موجودی
+    async function updateBalance() {
+      if (!contract) return;
+      try {
+        const address = await signer.getAddress();
+        const balance = await contract.balanceOf(address);
+        // تبدیل از wei به عدد واقعی (اگر decimals 18 باشه)
+        const formattedBalance = ethers.utils.formatUnits(balance, 18);
+        document.getElementById("balanceDisplay").innerText = `Balance: ${formattedBalance} RAM`;
+      } catch (error) {
+        console.error("Error fetching balance:", error);
+        document.getElementById("balanceDisplay").innerText = "Balance: Error";
+      }
+    }
+
+    // ارسال توکن
+    document.getElementById("transferButton").onclick = async () => {
+      if (!contract) {
+        alert("Please connect wallet first!");
+        return;
+      }
+
+      const to = document.getElementById("toAddress").value;
+      const amount = document.getElementById("amount").value;
+
+      if (!to || !amount) {
+        alert("Please enter both address and amount.");
+        return;
+      }
+
+      try {
+        const tx = await contract.transfer(to, ethers.utils.parseUnits(amount, 18));
+        document.getElementById("result").innerText = `Transaction sent: ${tx.hash}`;
+        await tx.wait(); // صبر کن تا تراکنش تأیید بشه
+        document.getElementById("result").innerText += "\nTransaction confirmed!";
+        await updateBalance(); // بروزرسانی موجودی
+      } catch (error) {
+        console.error("Transfer error:", error);
+        document.getElementById("result").innerText = `Error: ${error.message}`;
+      }
+    };
+  </script>
+
+</body>
+</html>
